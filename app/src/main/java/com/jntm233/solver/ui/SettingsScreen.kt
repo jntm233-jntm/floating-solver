@@ -1,5 +1,15 @@
 package com.jntm233.solver.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,7 +69,9 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onOpenUpdate: () -> Unit,
     onRerunWizard: () -> Unit,
-    onShowDisclaimer: () -> Unit,
+    onShowLegal: () -> Unit,
+    onAddShortcut: () -> Unit,
+    onAddQuickTile: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onPrefsChanged: () -> Unit,
     onStyleChanged: () -> Unit
@@ -69,6 +82,13 @@ fun SettingsScreen(
     var showKey by remember { mutableStateOf(false) }
     var checkUpdateOnStart by remember { mutableStateOf(SolverPrefs.isCheckUpdateOnStart(context)) }
     var autoClick by remember { mutableStateOf(SolverPrefs.isAutoClick(context)) }
+    val infinite = rememberInfiniteTransition(label = "refreshSpin")
+    val angle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Restart),
+        label = "spinAngle"
+    )
 
     LaunchedEffect(apiKey) {
         delay(400)
@@ -229,14 +249,27 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = c.primary, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = null,
+                        tint = c.primary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { rotationZ = if (update.checking || update.downloading) angle else 0f }
+                    )
                     Column(Modifier.weight(1f)) {
                         Text("检查更新", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            updateSubtitle,
-                            color = if (update.info != null) c.primary else c.textSecondary,
-                            fontSize = 12.sp, lineHeight = 17.sp
-                        )
+                        AnimatedContent(
+                            targetState = updateSubtitle,
+                            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                            label = "updateSubtitle"
+                        ) { text ->
+                            Text(
+                                text,
+                                color = if (update.info != null) c.primary else c.textSecondary,
+                                fontSize = 12.sp, lineHeight = 17.sp
+                            )
+                        }
                     }
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
                 }
@@ -260,13 +293,24 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(20.dp))
 
+        // ---------- 快捷方式 ----------
+        SectionLabel("快捷方式")
+        SolCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            Column {
+                SimpleRow("添加桌面快捷方式", "桌面一键开启悬浮窗搜题") { onAddShortcut() }
+                ThinDivider()
+                SimpleRow("添加通知栏开关", "通知栏快捷设置里添加「悬浮窗搜题」") { onAddQuickTile() }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+
         // ---------- 其他 ----------
         SectionLabel("其他")
         SolCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
                 SimpleRow("重新运行设置向导", "重新填写 Key、检查权限") { onRerunWizard() }
                 ThinDivider()
-                SimpleRow("使用说明与免责声明", "使用前请阅读") { onShowDisclaimer() }
+                SimpleRow("用户协议与免责声明", "查看完整条款") { onShowLegal() }
             }
         }
         Spacer(Modifier.height(22.dp))
@@ -290,6 +334,11 @@ private fun PermissionRow(
     onClick: () -> Unit
 ) {
     val c = AppColors
+    val dotColor by animateColorAsState(
+        targetValue = if (granted) c.success else if (required) c.warning else c.textSecondary,
+        animationSpec = tween(320),
+        label = "settingPermissionDot"
+    )
     Row(
         Modifier
             .fillMaxWidth()
@@ -297,19 +346,25 @@ private fun PermissionRow(
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Dot(if (granted) c.success else if (required) c.warning else c.textSecondary, 8.dp)
+        Dot(dotColor, 8.dp)
         Spacer(Modifier.size(10.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(1.dp))
             Text(subtitle, color = c.textSecondary, fontSize = 12.sp)
         }
-        Text(
-            if (granted) "已开启" else "去开启",
-            color = if (granted) c.success else c.primary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
+        AnimatedContent(
+            targetState = granted,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(130)) },
+            label = "settingPermissionState"
+        ) { ok ->
+            Text(
+                if (ok) "已开启" else "去开启",
+                color = if (ok) c.success else c.primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 

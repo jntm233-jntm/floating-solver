@@ -273,7 +273,7 @@ class QuestionOverlayService : Service() {
                     "悬浮窗搜题",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "保持悬浮窗搜题运行；点悬浮球或长按状态栏搜题"
+                    description = "保持悬浮窗搜题运行；可在通知栏添加快捷开关"
                     setShowBadge(false)
                 }
                 nm.createNotificationChannel(channel)
@@ -300,18 +300,18 @@ class QuestionOverlayService : Service() {
             stealthMode -> {
                 title = "悬浮窗搜题运行中（隐蔽模式）"
                 text = if (!QuizClickAccessibilityService.isEnabled(this)) {
-                    "需先开启无障碍，才能长按状态栏搜题；下拉仍可展开通知"
+                    "需先开启无障碍才能长按状态栏搜题"
                 } else {
-                    "长按状态栏搜题；下拉仍可展开通知"
+                    "长按状态栏搜题 · 通知栏快捷开关可添加"
                 }
             }
             minimalMode -> {
                 title = "悬浮窗搜题运行中（极简模式）"
-                text = "点屏幕上的灰色放大镜悬浮球，即可截屏搜题"
+                text = "点小灰球搜题 · 通知栏快捷开关可添加"
             }
             else -> {
                 title = "悬浮窗搜题运行中"
-                text = "点屏幕上的放大镜悬浮球，即可截屏搜题"
+                text = "点悬浮球搜题 · 通知栏快捷开关可添加"
             }
         }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)

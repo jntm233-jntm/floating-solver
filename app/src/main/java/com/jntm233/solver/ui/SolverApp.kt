@@ -14,6 +14,17 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +74,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jntm233.solver.QuestionOverlayService
 import com.jntm233.solver.QuizClickAccessibilityService
+import com.jntm233.solver.ShortcutHelper
 import com.jntm233.solver.SolverPrefs
 import com.jntm233.solver.update.UpdateCheckResult
 import com.jntm233.solver.update.UpdateInfo
@@ -102,13 +114,6 @@ data class UpdateUiState(
 
 const val DEEPSEEK_API_KEYS_URL = "https://platform.deepseek.com/api_keys"
 
-val DISCLAIMER_TEXT = listOf(
-    "仅供个人学习辅助，请遵守所在学校与考试规则。",
-    "截屏仅发送给 DeepSeek 用于识别作答；本机不保存截图，也不上传到其他服务。",
-    "自动点击可能受页面结构或识别误差影响，请在提交前核对。",
-    "DeepSeek API 按量计费；余额为 0 无法作答，建议充值 1–2 元，足够使用一学期。"
-)
-
 fun appVersionName(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull() ?: "1.0.0"
@@ -143,7 +148,7 @@ fun SolverApp() {
     var apiKeySet by remember { mutableStateOf(SolverPrefs.getApiKey(context).isNotBlank()) }
     var update by remember { mutableStateOf(UpdateUiState()) }
     var autoInstallOnResume by remember { mutableStateOf(false) }
-    var showDisclaimer by remember { mutableStateOf(false) }
+    var showLegal by remember { mutableStateOf(false) }
     var startupChecked by remember { mutableStateOf(false) }
     val versionName = remember(context) { appVersionName(context) }
 
@@ -239,6 +244,14 @@ fun SolverApp() {
         } catch (_: Exception) {
             toast(context, "没有可用浏览器")
         }
+    }
+
+    fun addHomeShortcut() {
+        toast(context, ShortcutHelper.pinHomeShortcut(context))
+    }
+
+    fun addQuickTile() {
+        ShortcutHelper.requestQuickTile(context) { msg -> toast(context, msg) }
     }
 
     // ---------- 检查更新 ----------
@@ -361,53 +374,70 @@ fun SolverApp() {
             .fillMaxSize()
             .background(AppColors.background)
     ) {
-        when (screen) {
-            AppScreen.Onboarding -> OnboardingScreen(
-                permissions = perms,
-                initialKey = remember { SolverPrefs.getApiKey(context) },
-                canGoBack = rerunWizard,
-                onBack = { screen = AppScreen.Home },
-                onRequestPermission = { openPermission(it) },
-                onOpenUrl = { openUrl(it) },
-                onAgreed = { SolverPrefs.setDisclaimerAccepted(context) },
-                onKeySaved = { key ->
-                    SolverPrefs.setApiKey(context, key)
-                    apiKeySet = key.isNotBlank()
-                },
-                onFinish = {
-                    SolverPrefs.setOnboardingDone(context, true)
-                    onboarded = true
-                    screen = AppScreen.Home
-                }
-            )
-            AppScreen.Home -> HomeScreen(
-                running = running,
-                permissions = perms,
-                apiKeySet = apiKeySet,
-                onboardingDone = onboarded,
-                versionName = versionName,
-                update = update,
-                onToggleRunning = { if (running) stopSolver() else startSolver() },
-                onOpenSettings = { screen = AppScreen.Settings },
-                onOpenWizard = { screen = AppScreen.Onboarding },
-                onOpenPermission = { openPermission(it) },
-                onStyleChanged = { refreshStyleIfRunning() },
-                onOpenUpdate = { if (update.info != null) update = update.copy(dialogVisible = true) }
-            )
-            AppScreen.Settings -> SettingsScreen(
-                permissions = perms,
-                versionName = versionName,
-                update = update,
-                onBack = { screen = AppScreen.Home },
-                onOpenPermission = { openPermission(it) },
-                onCheckUpdate = { runUpdateCheck(manual = true, showDialogOnFound = true) },
-                onOpenUpdate = { if (update.info != null) update = update.copy(dialogVisible = true) },
-                onRerunWizard = { screen = AppScreen.Onboarding },
-                onShowDisclaimer = { showDisclaimer = true },
-                onOpenUrl = { openUrl(it) },
-                onPrefsChanged = { apiKeySet = SolverPrefs.getApiKey(context).isNotBlank() },
-                onStyleChanged = { refreshStyleIfRunning() }
-            )
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally(tween(320)) { it * dir / 5 } + fadeIn(tween(280))) togetherWith
+                    (slideOutHorizontally(tween(260)) { -it * dir / 5 } + fadeOut(tween(180)))
+            },
+            label = "screens"
+        ) { current ->
+            when (current) {
+                AppScreen.Onboarding -> OnboardingScreen(
+                    permissions = perms,
+                    initialKey = remember { SolverPrefs.getApiKey(context) },
+                    canGoBack = rerunWizard,
+                    onBack = { screen = AppScreen.Home },
+                    onRequestPermission = { openPermission(it) },
+                    onOpenUrl = { openUrl(it) },
+                    onAddShortcut = { addHomeShortcut() },
+                    onAddQuickTile = { addQuickTile() },
+                    onAgreed = { SolverPrefs.setDisclaimerAccepted(context) },
+                    onKeySaved = { key ->
+                        SolverPrefs.setApiKey(context, key)
+                        apiKeySet = key.isNotBlank()
+                    },
+                    onFinish = {
+                        SolverPrefs.setOnboardingDone(context, true)
+                        onboarded = true
+                        screen = AppScreen.Home
+                    }
+                )
+                AppScreen.Home -> HomeScreen(
+                    running = running,
+                    permissions = perms,
+                    apiKeySet = apiKeySet,
+                    onboardingDone = onboarded,
+                    versionName = versionName,
+                    update = update,
+                    onToggleRunning = { if (running) stopSolver() else startSolver() },
+                    onOpenSettings = { screen = AppScreen.Settings },
+                    onOpenWizard = { screen = AppScreen.Onboarding },
+                    onOpenPermission = { openPermission(it) },
+                    onAddShortcut = { addHomeShortcut() },
+                    onAddQuickTile = { addQuickTile() },
+                    onStyleChanged = { refreshStyleIfRunning() },
+                    onOpenUpdate = { if (update.info != null) update = update.copy(dialogVisible = true) }
+                )
+                AppScreen.Settings -> SettingsScreen(
+                    permissions = perms,
+                    versionName = versionName,
+                    update = update,
+                    onBack = { screen = AppScreen.Home },
+                    onOpenPermission = { openPermission(it) },
+                    onCheckUpdate = { runUpdateCheck(manual = true, showDialogOnFound = true) },
+                    onOpenUpdate = { if (update.info != null) update = update.copy(dialogVisible = true) },
+                    onRerunWizard = { screen = AppScreen.Onboarding },
+                    onShowLegal = { showLegal = true },
+                    onAddShortcut = { addHomeShortcut() },
+                    onAddQuickTile = { addQuickTile() },
+                    onOpenUrl = { openUrl(it) },
+                    onPrefsChanged = { apiKeySet = SolverPrefs.getApiKey(context).isNotBlank() },
+                    onStyleChanged = { refreshStyleIfRunning() }
+                )
+            }
         }
 
         if (update.dialogVisible && update.info != null) {
@@ -422,8 +452,8 @@ fun SolverApp() {
             )
         }
 
-        if (showDisclaimer) {
-            DisclaimerDialog(onDismiss = { showDisclaimer = false })
+        if (showLegal) {
+            LegalDialog(initialTab = 0, onDismiss = { showLegal = false })
         }
     }
 }
@@ -438,13 +468,22 @@ private fun UpdateDialog(
     val info = state.info ?: return
     val c = AppColors
     Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(c.surface)
-                .padding(22.dp)
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(220)) + scaleIn(
+                initialScale = 0.9f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(c.surface)
+                    .padding(22.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier
@@ -536,32 +575,9 @@ private fun UpdateDialog(
                     color = c.textSecondary, fontSize = 11.sp
                 )
             }
+            }
         }
     }
-}
-
-@Composable
-fun DisclaimerDialog(onDismiss: () -> Unit) {
-    val c = AppColors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = c.surface,
-        title = { Text("使用说明与免责声明", color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DISCLAIMER_TEXT.forEachIndexed { i, line ->
-                    Text("${i + 1}. $line", color = c.textSecondary, fontSize = 13.sp, lineHeight = 20.sp)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("知道了", color = c.primary, fontWeight = FontWeight.SemiBold) }
-        }
-    )
 }
 
 fun formatBytes(size: Long): String {

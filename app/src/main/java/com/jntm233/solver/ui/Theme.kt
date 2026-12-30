@@ -1,9 +1,11 @@
 package com.jntm233.solver.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,13 +31,21 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -161,7 +171,19 @@ fun SolCard(
 ) {
     val c = AppColors
     val base = modifier.clip(shape)
-    val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (onClick != null && pressed) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "cardPress"
+    )
+    val indication = LocalIndication.current
+    val clickable = if (onClick != null) {
+        Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = interaction, indication = indication, onClick = onClick)
+    } else Modifier
     Surface(
         modifier = base.then(clickable),
         shape = shape,
@@ -203,13 +225,28 @@ fun Segmented(
     ) {
         options.forEach { option ->
             val active = option == selected
+            val bg by animateColorAsState(
+                targetValue = if (active) c.surface else Color.Transparent,
+                animationSpec = tween(220), label = "segBg"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (active) c.primary else c.textSecondary,
+                animationSpec = tween(220), label = "segFg"
+            )
+            val scale by animateFloatAsState(
+                targetValue = if (active) 1f else 0.95f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "segScale"
+            )
+            val interaction = remember(option) { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) c.surface else Color.Transparent)
+                    .background(bg)
                     .clickable(
-                        interactionSource = MutableInteractionSource(),
+                        interactionSource = interaction,
                         indication = null
                     ) { onSelect(option) }
                     .padding(vertical = 8.dp),
@@ -217,7 +254,7 @@ fun Segmented(
             ) {
                 Text(
                     text = option,
-                    color = if (active) c.primary else c.textSecondary,
+                    color = fg,
                     fontSize = 13.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     textAlign = TextAlign.Center
@@ -255,10 +292,18 @@ fun PrimaryButton(
     height: Dp = 52.dp,
     leading: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "btnPress"
+    )
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.height(height),
+        interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(
@@ -313,12 +358,21 @@ fun CircleIconButton(
     content: @Composable () -> Unit
 ) {
     val c = AppColors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "iconPress"
+    )
+    val bg by animateColorAsState(if (pressed) c.primarySoft else c.surface, tween(160), label = "iconBg")
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .background(c.surface)
-            .clickable(onClick = onClick),
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

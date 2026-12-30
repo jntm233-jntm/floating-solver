@@ -1,7 +1,27 @@
 package com.jntm233.solver.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +40,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,11 +79,20 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenWizard: () -> Unit,
     onOpenPermission: (String) -> Unit,
+    onAddShortcut: () -> Unit,
+    onAddQuickTile: () -> Unit,
     onStyleChanged: () -> Unit,
     onOpenUpdate: () -> Unit
 ) {
     val context = LocalContext.current
     val c = AppColors
+    val infinite = rememberInfiniteTransition(label = "heroPulse")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "heroDotPulse"
+    )
 
     var mode by remember {
         mutableStateOf(
@@ -145,11 +178,14 @@ fun HomeScreen(
                 .clip(RoundedCornerShape(28.dp))
                 .background(Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
         ) {
-            Text(
-                "✦",
-                color = Color.White.copy(alpha = 0.16f),
-                fontSize = 118.sp,
-                modifier = Modifier.align(Alignment.TopEnd).offset(x = 16.dp, y = (-16).dp)
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.13f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 22.dp, y = (-8).dp)
+                    .size(148.dp)
             )
             Column(Modifier.padding(22.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,21 +198,42 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Dot(
-                            color = if (running) Color(0xFF7CF2B0) else Color.White.copy(alpha = 0.75f),
+                            color = if (running) Color(0xFF7CF2B0).copy(alpha = pulse) else Color.White.copy(alpha = 0.75f),
                             size = 7.dp
                         )
-                        Text(
-                            if (running) "运行中" else "未开启",
-                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium
-                        )
+                        AnimatedContent(
+                            targetState = running,
+                            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                            label = "runLabel"
+                        ) { on ->
+                            Text(
+                                if (on) "运行中" else "未开启",
+                                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     Text("${mode}模式", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(22.dp))
-                Text(heroTitle, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                AnimatedContent(
+                    targetState = heroTitle,
+                    transitionSpec = {
+                        (slideInVertically(tween(260)) { it / 5 } + fadeIn(tween(220))) togetherWith
+                            (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 6 })
+                    },
+                    label = "heroTitle"
+                ) { title ->
+                    Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
                 Spacer(Modifier.height(4.dp))
-                Text(heroSubtitle, color = Color.White.copy(alpha = 0.84f), fontSize = 14.sp)
+                AnimatedContent(
+                    targetState = heroSubtitle,
+                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(140)) },
+                    label = "heroSubtitle"
+                ) { sub ->
+                    Text(sub, color = Color.White.copy(alpha = 0.84f), fontSize = 14.sp)
+                }
                 Spacer(Modifier.height(20.dp))
                 PrimaryButton(
                     text = if (running) "关闭悬浮窗" else if (ready) "开启悬浮窗搜题" else "完成设置",
@@ -194,7 +251,13 @@ fun HomeScreen(
                     }
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(heroHint, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+                AnimatedContent(
+                    targetState = heroHint,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(140)) },
+                    label = "heroHint"
+                ) { hint ->
+                    Text(hint, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -210,27 +273,45 @@ fun HomeScreen(
             PermissionPill("通知", permissions.notifications, false, Modifier.weight(1f)) { onOpenPermission(PermKeys.NOTIFICATIONS) }
         }
 
+        // 快捷方式
+        Spacer(Modifier.height(14.dp))
+        SectionLabel("快捷方式")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ShortcutPill(Icons.Default.Add, "添加到桌面", Modifier.weight(1f)) { onAddShortcut() }
+            ShortcutPill(Icons.Default.Notifications, "通知栏开关", Modifier.weight(1f)) { onAddQuickTile() }
+        }
+
         // 更新提示
-        update.info?.let { info ->
-            Spacer(Modifier.height(14.dp))
-            SolCard(
-                modifier = Modifier.fillMaxWidth(),
-                color = c.primarySoft,
-                padding = PaddingValues(14.dp),
-                onClick = onOpenUpdate
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(c.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = c.primary, modifier = Modifier.size(19.dp))
+        AnimatedVisibility(
+            visible = update.info != null,
+            enter = expandVertically(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(140))
+        ) {
+            val info = update.info ?: return@AnimatedVisibility
+            Column {
+                Spacer(Modifier.height(14.dp))
+                SolCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = c.primarySoft,
+                    padding = PaddingValues(14.dp),
+                    onClick = onOpenUpdate
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(c.surface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = c.primary, modifier = Modifier.size(19.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("发现新版本 v${info.versionName}", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("点此查看更新内容", color = c.textSecondary, fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = c.primary)
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("发现新版本 v${info.versionName}", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("点此查看更新内容", color = c.textSecondary, fontSize = 12.sp)
-                    }
-                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = c.primary)
                 }
             }
         }
@@ -248,22 +329,35 @@ fun HomeScreen(
                         onStyleChanged()
                     }
                 }
-                Text(modeHint, color = c.textSecondary, fontSize = 12.sp)
+                AnimatedContent(
+                    targetState = modeHint,
+                    transitionSpec = { fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 3 } togetherWith fadeOut(tween(130)) },
+                    label = "modeHint"
+                ) { hint -> Text(hint, color = c.textSecondary, fontSize = 12.sp) }
                 ThinDivider()
                 Text("答案详细度", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Segmented(listOf("简略", "详细"), if (detailed) "详细" else "简略") { label ->
                     detailed = label == "详细"
                     SolverPrefs.setDetailed(context, detailed)
                 }
-                Text(if (detailed) "附答案速览与解析" else "只给最简答案", color = c.textSecondary, fontSize = 12.sp)
+                AnimatedContent(
+                    targetState = detailed,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(130)) },
+                    label = "detailHint"
+                ) { detail ->
+                    Text(if (detail) "附答案速览与解析" else "只给最简答案", color = c.textSecondary, fontSize = 12.sp)
+                }
                 ThinDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("思考强度", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
-                    Text(
-                        SolverPrefs.thinkingHint(thinkValues[thinkLabels.indexOf(thinkingLabel).coerceAtLeast(0)]),
-                        color = c.textSecondary, fontSize = 11.sp
-                    )
+                    AnimatedContent(
+                        targetState = SolverPrefs.thinkingHint(thinkValues[thinkLabels.indexOf(thinkingLabel).coerceAtLeast(0)]),
+                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(130)) },
+                        label = "thinkingHint"
+                    ) { hint ->
+                        Text(hint, color = c.textSecondary, fontSize = 11.sp)
+                    }
                 }
                 Segmented(thinkLabels, thinkingLabel) { label ->
                     thinkingLabel = label
@@ -304,16 +398,25 @@ private fun PermissionPill(
     onClick: () -> Unit
 ) {
     val c = AppColors
-    val dotColor = when {
-        granted -> c.success
-        required -> c.warning
-        else -> c.textSecondary
-    }
+    val dotColor by animateColorAsState(
+        targetValue = when {
+            granted -> c.success
+            required -> c.warning
+            else -> c.textSecondary
+        },
+        animationSpec = tween(320),
+        label = "permissionDot"
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "pillPress")
+    val bg by animateColorAsState(if (pressed) c.primarySoft else c.surface, tween(180), label = "pillBg")
     Row(
         modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(14.dp))
-            .background(c.surface)
-            .clickable(onClick = onClick)
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -324,6 +427,32 @@ private fun PermissionPill(
         if (!granted && required) {
             Spacer(Modifier.size(4.dp))
             Text("›", color = c.textSecondary, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun ShortcutPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val c = AppColors
+    SolCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        padding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(label, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
