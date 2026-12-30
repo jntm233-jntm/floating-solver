@@ -62,13 +62,13 @@ object UpdateManager {
         }
     }
 
-    /** 下载源（按顺序尝试）：ghproxy 镜像 → GitHub API 资产（支持国内可访问的 api.github.com）→ release 原链接。 */
+    /** 下载源（按顺序尝试）：GitHub API 资产 → ghproxy 镜像 → release 原链接。 */
     private fun downloadCandidates(info: UpdateInfo): List<Pair<String, String?>> {
         val list = ArrayList<Pair<String, String?>>()
+        list.add(info.apkApiUrl to "api-asset")
         if (info.apkUrl.startsWith("https://github.com/")) {
             list.add("https://ghproxy.net/${info.apkUrl}" to "ghproxy")
         }
-        list.add(info.apkApiUrl to "api-asset")
         list.add(info.apkUrl to "github")
         return list
     }
