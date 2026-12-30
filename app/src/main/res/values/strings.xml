@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">悬浮窗搜题</string>
+    <string name="accessibility_quiz_label">悬浮窗搜题 · 选择题自动点击</string>
+    <string name="accessibility_quiz_summary">自动点击选择/判断题的答案</string>
+    <string name="accessibility_quiz_description">仅用于自动点击：读取当前页面的题目选项并模拟点击，不保存、不上传页面内容。可随时在系统无障碍设置中关闭。</string>
+    <string name="solver_shortcut_short">悬浮窗搜题</string>
+    <string name="solver_shortcut_long">打开悬浮窗搜题</string>
+    <string name="solver_shortcut_disabled">请先打开「悬浮窗搜题」完成设置</string>
+    <string name="solver_tile_label">悬浮窗搜题</string>
+</resources>
