@@ -1,6 +1,6 @@
 # 悬浮窗搜题
 
-截屏 → AI 作答 → 自动点击。独立 Android 应用。
+当前版本 **v1.0.5**。截屏 → AI 作答 → 自动点击。独立 Android 应用。
 
 ![首页](docs/screenshots/home.png)
 
@@ -35,7 +35,8 @@
 
 - 更新源：本仓库的 GitHub Releases「latest」。
 - 设置 → 更新：可开关「启动时检查更新」，也可手动「检查更新」。
-- 有新版本：应用内下载 APK → 自动调起系统安装器；首次需允许「安装未知应用」，返回后自动继续安装。
+- 有新版本：应用内下载 APK（GitHub API 资产 → ghproxy 镜像 → GitHub 原链接自动回退，按 Release 的 SHA-256 校验）→ 自动调起系统安装器；首次需允许「安装未知应用」，返回后自动继续安装。
+- 启动检查失败会自动重试 3 次；已实测：v1.0.0 应用内升级到 v1.0.1/v1.0.2，v1.0.4 启动时自动提示并升级到 v1.0.5。
 - 发布新版本：递增 `versionCode` / `versionName`，打 release 包，创建 Release（tag 如 `v1.0.1`），上传文件名含 `release` 的 `.apk` 资产即可。更新说明保持简洁，只写一句可见变化。
 
 ## 构建
@@ -63,3 +64,5 @@
 | 首次向导 | DeepSeek Key | 权限 | 首页 |
 | --- | --- | --- | --- |
 | ![欢迎](docs/screenshots/onboarding.png) | ![Key](docs/screenshots/deepseek-key.png) | ![权限](docs/screenshots/permissions.png) | ![首页](docs/screenshots/home.png) |
+
+![检查更新](docs/screenshots/update.png)
