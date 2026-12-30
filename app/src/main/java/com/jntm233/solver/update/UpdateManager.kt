@@ -41,6 +41,7 @@ object UpdateManager {
 
     suspend fun check(currentVersionName: String): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
+            android.util.Log.i(TAG, "update check start current=$currentVersionName")
             val req = Request.Builder()
                 .url(apiUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -48,16 +49,22 @@ object UpdateManager {
                 .build()
             http.newCall(req).execute().use { resp ->
                 if (resp.code == 404) return@withContext UpdateCheckResult.Latest(currentVersionName)
-                if (!resp.isSuccessful) return@withContext UpdateCheckResult.Failed("服务器返回 ${resp.code}")
+                if (!resp.isSuccessful) {
+                    android.util.Log.w(TAG, "update check http=${resp.code}")
+                    return@withContext UpdateCheckResult.Failed("服务器返回 ${resp.code}")
+                }
                 val info = UpdateParser.parseLatest(resp.body?.string().orEmpty())
                     ?: return@withContext UpdateCheckResult.Failed("未找到安装包")
                 if (UpdateParser.isNewer(info.versionName, currentVersionName)) {
+                    android.util.Log.i(TAG, "update available v${info.versionName}")
                     UpdateCheckResult.Available(info)
                 } else {
+                    android.util.Log.i(TAG, "update latest current=$currentVersionName remote=${info.versionName}")
                     UpdateCheckResult.Latest(currentVersionName)
                 }
             }
         } catch (e: Exception) {
+            android.util.Log.w(TAG, "update check failed: ${e.message}")
             UpdateCheckResult.Failed(e.message?.take(60) ?: "网络不可用")
         }
     }

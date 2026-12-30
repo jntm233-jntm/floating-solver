@@ -246,7 +246,15 @@ fun SolverApp() {
         if (update.checking || update.downloading) return
         update = update.copy(checking = true, message = null, error = null)
         scope.launch {
-            val result = UpdateManager.check(versionName)
+            // 启动时网络可能尚未就绪：自动重试最多 3 次；手动检查只试一次并显示结果。
+            val attempts = if (manual) 1 else 3
+            var result: UpdateCheckResult = UpdateCheckResult.Failed("未知错误")
+            for (i in 0 until attempts) {
+                result = UpdateManager.check(versionName)
+                android.util.Log.i("KcbSolver", "update check manual=$manual attempt=${i + 1} result=$result")
+                if (result !is UpdateCheckResult.Failed) break
+                if (i < attempts - 1) delay(2500)
+            }
             update = when (result) {
                 is UpdateCheckResult.Available -> update.copy(
                     checking = false,
@@ -337,7 +345,7 @@ fun SolverApp() {
         if (onboarded && screen != AppScreen.Onboarding && !startupChecked) {
             startupChecked = true
             if (SolverPrefs.isCheckUpdateOnStart(context)) {
-                delay(500)
+                delay(800)
                 runUpdateCheck(manual = false, showDialogOnFound = true)
             }
         }
