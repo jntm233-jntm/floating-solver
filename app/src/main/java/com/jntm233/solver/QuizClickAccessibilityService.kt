@@ -49,10 +49,12 @@ class QuizClickAccessibilityService : AccessibilityService() {
             } catch (e: Exception) {
                 null
             } ?: return false
-            return enabled.split(':').any { item ->
+            // 系统设置里仍勾选但服务未真正连接时（升级/强制停止后常见），不能算可用
+            val listed = enabled.split(':').any { item ->
                 val cn = ComponentName.unflattenFromString(item.trim())
                 cn != null && cn.packageName == expected.packageName && cn.className == expected.className
             }
+            return listed && instance != null
         }
 
         /** 模拟点击目标：A-F 或 对/错；成功派发手势返回 true。需在主线程调用。 */

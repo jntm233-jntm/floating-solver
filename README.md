@@ -1,6 +1,6 @@
 # 悬浮窗搜题
 
-当前版本 **v1.1.1**。截屏 → AI 作答 → 自动点击。独立 Android 应用。
+当前版本 **v1.1.2**。截屏 → AI 作答 → 自动点击。独立 Android 应用。
 
 ![首页](docs/screenshots/home.png)
 

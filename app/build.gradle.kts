@@ -12,8 +12,8 @@ android {
         applicationId = "com.jntm233.solver"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.1.1"
+        versionCode = 9
+        versionName = "1.1.2"
     }
 
     compileOptions {

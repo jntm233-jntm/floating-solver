@@ -251,7 +251,7 @@ class QuestionOverlayService : Service() {
                 }
                 refreshModeFlags()
                 if (!installUi()) {
-                    toast("无法显示悬浮窗，请检查「显示在其他应用上层」权限")
+                    if (!stealthMode) toast("无法显示悬浮窗，请检查「显示在其他应用上层」权限")
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -525,7 +525,11 @@ class QuestionOverlayService : Service() {
             // 状态栏顶部会被系统状态栏窗口吃掉触摸，只有无障碍的 TYPE_ACCESSIBILITY_OVERLAY 能盖在它上面；
             // 所以隐藏模式的长按状态栏触发条放在 QuizClickAccessibilityService 里（需要开启无障碍）。
             // 不再弹 Toast：提示写在设置页说明与通知栏文案里；通知栏不提供「立即搜题」按钮。
-            QuizClickAccessibilityService.showStealthStrip()
+            val ok = QuizClickAccessibilityService.showStealthStrip()
+            if (!ok) {
+                toast("隐藏模式需先开启无障碍服务，请重新开启后重试")
+                return false
+            }
             return true
         }
         return addBubble()
@@ -662,8 +666,55 @@ class QuestionOverlayService : Service() {
     private fun dragListener(
         view: View,
         params: WindowManager.LayoutParams,
-        moveTarget: View = view,
-        onLongPress: (() -> Unit)? = null
+        moveTarget: View = view
+    ): View.OnTouchListener {
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        return View.OnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) moved = true
+                    if (moved) {
+                        val maxX = (screenWidth - moveTarget.width).coerceAtLeast(0)
+                        val maxY = (screenHeight - moveTarget.height).coerceAtLeast(0)
+                        params.x = (startX + dx).roundToInt().coerceIn(0, maxX)
+                        params.y = (startY + dy).roundToInt().coerceIn(0, maxY)
+                        runCatching { windowManager.updateViewLayout(moveTarget, params) }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) v.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> false
+            }
+        }
+    }
+
+    /**
+     * 悬浮球专用触摸处理：拖动 / 单击搜题 / 长按（500ms）关闭悬浮窗搜题。
+     * 与卡片标题栏的 [dragListener] 分开，避免默认参数与捕获变量在 R8 下被错误合并。
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bubbleDragListener(
+        view: View,
+        params: WindowManager.LayoutParams
     ): View.OnTouchListener {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downRawX = 0f
@@ -683,16 +734,15 @@ class QuestionOverlayService : Service() {
                     startY = params.y
                     moved = false
                     longPressed = false
-                    if (onLongPress != null) {
-                        val r = Runnable {
-                            if (!moved && !longPressed) {
-                                longPressed = true
-                                onLongPress()
-                            }
+                    val r = Runnable {
+                        if (!moved && !longPressed && !shuttingDown) {
+                            longPressed = true
+                            vibrateTap(bubbleView)
+                            stopSelf()
                         }
-                        longPressRunnable = r
-                        handler.postDelayed(r, 500L)
                     }
+                    longPressRunnable = r
+                    handler.postDelayed(r, 500L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -701,11 +751,11 @@ class QuestionOverlayService : Service() {
                     if (!moved && (abs(dx) > slop || abs(dy) > slop)) moved = true
                     if (moved) {
                         longPressRunnable?.let { handler.removeCallbacks(it) }
-                        val maxX = (screenWidth - moveTarget.width).coerceAtLeast(0)
-                        val maxY = (screenHeight - moveTarget.height).coerceAtLeast(0)
+                        val maxX = (screenWidth - view.width).coerceAtLeast(0)
+                        val maxY = (screenHeight - view.height).coerceAtLeast(0)
                         params.x = (startX + dx).roundToInt().coerceIn(0, maxX)
                         params.y = (startY + dy).roundToInt().coerceIn(0, maxY)
-                        runCatching { windowManager.updateViewLayout(moveTarget, params) }
+                        runCatching { windowManager.updateViewLayout(view, params) }
                     }
                     true
                 }
@@ -737,13 +787,7 @@ class QuestionOverlayService : Service() {
             y = (screenHeight * 0.34f).roundToInt()
         }
         bubble.setOnClickListener { onBubbleTapped() }
-        bubble.setOnTouchListener(
-            dragListener(bubble, params, onLongPress = {
-                // 普通 / 极简模式：长按悬浮球关闭悬浮窗搜题
-                vibrateTap(bubble)
-                stopSelf()
-            })
-        )
+        bubble.setOnTouchListener(bubbleDragListener(bubble, params))
         return try {
             windowManager.addView(bubble, params)
             bubbleView = bubble

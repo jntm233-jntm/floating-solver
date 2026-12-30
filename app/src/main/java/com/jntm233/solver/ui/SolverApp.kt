@@ -220,7 +220,10 @@ fun SolverApp() {
                 PermKeys.OVERLAY -> context.startActivity(
                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                 )
-                PermKeys.A11Y -> context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                PermKeys.A11Y -> {
+                    toast(context, "请开启「悬浮窗搜题 · 选择题自动点击」")
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
                 PermKeys.NOTIFICATIONS -> {
                     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                         PackageManager.PERMISSION_GRANTED
