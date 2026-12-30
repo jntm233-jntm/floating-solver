@@ -305,7 +305,7 @@ fun OnboardingScreen(
                     }
 
                     2 -> {
-                        StepTitle("开启权限", "悬浮窗必开；无障碍仅自动点击时需要。")
+                        StepTitle("开启权限", "悬浮窗必开；无障碍仅供自动点击与隐藏模式使用。")
                         Spacer(Modifier.height(18.dp))
                         PermissionCard(
                             title = "悬浮窗",
@@ -317,7 +317,7 @@ fun OnboardingScreen(
                         Spacer(Modifier.height(10.dp))
                         PermissionCard(
                             title = "无障碍（可选）",
-                            subtitle = "自动点击时需要；不开也能看答案。系统设置 → 无障碍 → 已下载的应用 → 悬浮窗搜题",
+                            subtitle = "自动点击、隐藏模式时需要；不开也能看答案。系统设置 → 无障碍 → 已下载的应用 → 悬浮窗搜题",
                             granted = permissions.a11y,
                             required = false,
                             onClick = { onRequestPermission(PermKeys.A11Y) }

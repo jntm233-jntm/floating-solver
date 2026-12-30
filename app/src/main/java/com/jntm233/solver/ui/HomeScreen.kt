@@ -1,5 +1,6 @@
 package com.jntm233.solver.ui
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jntm233.solver.SolverPrefs
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -112,6 +115,34 @@ fun HomeScreen(
         SolverPrefs.THINKING_OFF, SolverPrefs.THINKING_LOW,
         SolverPrefs.THINKING_HIGH, SolverPrefs.THINKING_MAX
     )
+
+    // 无障碍不可用时：把隐藏模式和自动点击切回关闭（启动等待 3 秒，避免系统重新绑定期间误切）
+    LaunchedEffect(permissions.a11y) {
+        if (!permissions.a11y && (mode == "隐藏" || autoClick)) {
+            delay(3000)
+            val revertHidden = mode == "隐藏"
+            val revertAuto = autoClick
+            if (!revertHidden && !revertAuto) return@LaunchedEffect
+            var fallback = mode
+            if (revertAuto) {
+                autoClick = false
+                SolverPrefs.setAutoClick(context, false)
+            }
+            if (revertHidden) {
+                fallback = if (SolverPrefs.isMinimal(context)) "极简" else "普通"
+                mode = fallback
+                SolverPrefs.setStealth(context, false)
+                SolverPrefs.setMinimal(context, fallback == "极简")
+                onStyleChanged()
+            }
+            val msg = when {
+                revertHidden && revertAuto -> "无障碍未开启，已关闭自动点击并切回${fallback}模式"
+                revertHidden -> "无障碍未开启，已切回${fallback}模式"
+                else -> "无障碍未开启，自动点击已关闭"
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val missing = buildList {
         if (!onboardingDone) add("设置向导")
@@ -325,12 +356,16 @@ fun HomeScreen(
                 Text("回答模式", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Segmented(listOf("普通", "极简", "隐藏"), mode) { label ->
                     if (label != mode) {
-                        mode = label
-                        SolverPrefs.setStealth(context, label == "隐藏")
-                        SolverPrefs.setMinimal(context, label == "极简")
-                        onStyleChanged()
-                        // 隐藏模式依赖无障碍监听状态栏长按；选它时按需引导授权
-                        if (label == "隐藏" && !permissions.a11y) onOpenPermission(PermKeys.A11Y)
+                        if (label == "隐藏" && !permissions.a11y) {
+                            // 无障碍没开：不切到隐藏模式，保持原模式
+                            Toast.makeText(context, "无障碍未开启，无法使用隐藏模式", Toast.LENGTH_SHORT).show()
+                        } else {
+                            mode = label
+                            SolverPrefs.setStealth(context, label == "隐藏")
+                            // 进入隐藏模式时保留上一次普通/极简选择，便于无障碍失效时切回
+                            if (label != "隐藏") SolverPrefs.setMinimal(context, label == "极简")
+                            onStyleChanged()
+                        }
                     }
                 }
                 AnimatedContent(
@@ -378,15 +413,20 @@ fun HomeScreen(
                     "自动点击选项",
                     when {
                         !autoClick -> "仅显示答案，不自动点选"
-                        !permissions.a11y -> "开启需先允许无障碍 · 点按去开启"
+                        !permissions.a11y -> "需先开启无障碍（点上方权限）"
                         else -> "识别后直接点选"
                     },
                     autoClick
                 ) {
                     autoClick = it
-                    SolverPrefs.setAutoClick(context, it)
-                    // 无障碍权限按需获取：只有打开自动点击时才跳转授权
-                    if (it && !permissions.a11y) onOpenPermission(PermKeys.A11Y)
+                    if (it && !permissions.a11y) {
+                        // 无障碍没开：开关切回关闭
+                        autoClick = false
+                        SolverPrefs.setAutoClick(context, false)
+                        Toast.makeText(context, "无障碍未开启，自动点击已关闭", Toast.LENGTH_SHORT).show()
+                    } else {
+                        SolverPrefs.setAutoClick(context, it)
+                    }
                 }
             }
         }
