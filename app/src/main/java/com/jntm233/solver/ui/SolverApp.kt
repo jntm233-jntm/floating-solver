@@ -91,7 +91,7 @@ data class PermissionState(
     val a11y: Boolean = false,
     val notifications: Boolean = false
 ) {
-    val ready: Boolean get() = overlay && a11y
+    val ready: Boolean get() = overlay
 }
 
 object PermKeys {
@@ -180,7 +180,8 @@ fun SolverApp() {
 
     fun startSolver() {
         if (running) return
-        val ready = perms.overlay && perms.a11y && SolverPrefs.getApiKey(context).isNotBlank() &&
+        // 无障碍不再阻塞普通/极简模式；默认不自动点击，开启自动点击时才按需授权
+        val ready = perms.overlay && SolverPrefs.getApiKey(context).isNotBlank() &&
             SolverPrefs.isDisclaimerAccepted(context) && onboarded
         if (!ready) {
             screen = if (!onboarded) AppScreen.Onboarding else AppScreen.Settings
@@ -434,8 +435,7 @@ fun SolverApp() {
                     onAddShortcut = { addHomeShortcut() },
                     onAddQuickTile = { addQuickTile() },
                     onOpenUrl = { openUrl(it) },
-                    onPrefsChanged = { apiKeySet = SolverPrefs.getApiKey(context).isNotBlank() },
-                    onStyleChanged = { refreshStyleIfRunning() }
+                    onPrefsChanged = { apiKeySet = SolverPrefs.getApiKey(context).isNotBlank() }
                 )
             }
         }

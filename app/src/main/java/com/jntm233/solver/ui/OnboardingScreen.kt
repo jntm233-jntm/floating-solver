@@ -305,7 +305,7 @@ fun OnboardingScreen(
                     }
 
                     2 -> {
-                        StepTitle("开启权限", "每项权限各对应一个功能，点按即可开启。")
+                        StepTitle("开启权限", "悬浮窗必开；无障碍仅自动点击时需要。")
                         Spacer(Modifier.height(18.dp))
                         PermissionCard(
                             title = "悬浮窗",
@@ -316,10 +316,10 @@ fun OnboardingScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                         PermissionCard(
-                            title = "无障碍",
-                            subtitle = "自动点击选项；系统设置 → 无障碍 → 已下载的应用 → 悬浮窗搜题",
+                            title = "无障碍（可选）",
+                            subtitle = "自动点击时需要；不开也能看答案。系统设置 → 无障碍 → 已下载的应用 → 悬浮窗搜题",
                             granted = permissions.a11y,
-                            required = true,
+                            required = false,
                             onClick = { onRequestPermission(PermKeys.A11Y) }
                         )
                         Spacer(Modifier.height(10.dp))
@@ -333,7 +333,7 @@ fun OnboardingScreen(
                         Spacer(Modifier.height(14.dp))
                         Text("截屏授权在首次开启搜题时弹出，点「允许」即可。", color = c.textSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(22.dp))
-                        val canNext = permissions.overlay && permissions.a11y
+                        val canNext = permissions.overlay
                         PrimaryButton(
                             text = "下一步",
                             onClick = { step = 3 },
@@ -343,7 +343,7 @@ fun OnboardingScreen(
                         if (!canNext) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "请先开启悬浮窗与无障碍权限",
+                                "请先开启悬浮窗权限",
                                 color = c.textSecondary, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
                             )
                         }
@@ -388,7 +388,7 @@ fun OnboardingScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 SummaryRow("DeepSeek 已连接", key.isNotBlank())
                                 SummaryRow("悬浮窗已开启", permissions.overlay)
-                                SummaryRow("无障碍已开启", permissions.a11y)
+                                SummaryRow(if (permissions.a11y) "无障碍已开启" else "无障碍未开启（可选）", permissions.a11y, optional = true)
                                 SummaryRow(if (permissions.notifications) "通知已开启" else "通知未开启（可选）", permissions.notifications, optional = true)
                             }
                         }

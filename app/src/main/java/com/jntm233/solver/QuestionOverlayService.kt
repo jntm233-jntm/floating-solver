@@ -66,7 +66,7 @@ import kotlin.math.roundToInt
  * 三种界面形态（设置里用弹出选项卡选择，运行中实时生效）：
  *  - 普通：灰色半透明放大镜悬浮球；答案卡片（深色半透明，标题/状态 + 答案 + 重新截图/复制/关闭）。
  *  - 极简模式：更小更透明的灰色放大镜球；答案窗更小、灰色半透明，答案 + 重新截图/关闭两个图标（自动点击/复制结果以小字直接显示在卡片内）。
- *  - 隐蔽模式：不显示悬浮球/答案卡片；状态栏区域透明接管，**长按状态栏**触发搜题；答案以屏幕底部半透明横幅显示，
+ *  - 隐藏模式：不显示悬浮球/答案卡片；状态栏区域透明接管，**长按状态栏**触发搜题；答案以屏幕底部半透明横幅显示，
  *    点横幅复制，点其他区域隐藏，长答案可滚动。
  *
  * 搜题流程（自动点击已合并）：点悬浮球 / 长按状态栏 → 隐藏自身 UI → 截屏 → DeepSeek →（选择题/判断题，支持多题）先模拟点击
@@ -136,7 +136,7 @@ class QuestionOverlayService : Service() {
     private var bubbleView: View? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
 
-    // 隐蔽模式：状态栏透明触发条
+    // 隐藏模式：状态栏透明触发条
     private var statusStrip: View? = null
     private var statusStripParams: WindowManager.LayoutParams? = null
     private var stripDownX = 0f
@@ -166,7 +166,7 @@ class QuestionOverlayService : Service() {
     private var loadingView: View? = null
     private var loadingVisible = false
 
-    // 隐蔽模式：底部横幅 + 全屏触摸层
+    // 隐藏模式：底部横幅 + 全屏触摸层
     private var bannerOverlay: FrameLayout? = null
     private var bannerView: LinearLayout? = null
     private var bannerParams: WindowManager.LayoutParams? = null
@@ -298,7 +298,7 @@ class QuestionOverlayService : Service() {
         val text: String
         when {
             stealthMode -> {
-                title = "悬浮窗搜题运行中（隐蔽模式）"
+                title = "悬浮窗搜题运行中（隐藏模式）"
                 text = if (!QuizClickAccessibilityService.isEnabled(this)) {
                     "需先开启无障碍才能长按状态栏搜题"
                 } else {
@@ -523,7 +523,7 @@ class QuestionOverlayService : Service() {
     private fun installUi(): Boolean {
         if (stealthMode) {
             // 状态栏顶部会被系统状态栏窗口吃掉触摸，只有无障碍的 TYPE_ACCESSIBILITY_OVERLAY 能盖在它上面；
-            // 所以隐蔽模式的长按状态栏触发条放在 QuizClickAccessibilityService 里（需要开启无障碍）。
+            // 所以隐藏模式的长按状态栏触发条放在 QuizClickAccessibilityService 里（需要开启无障碍）。
             // 不再弹 Toast：提示写在设置页说明与通知栏文案里；通知栏不提供「立即搜题」按钮。
             QuizClickAccessibilityService.showStealthStrip()
             return true
@@ -638,7 +638,7 @@ class QuestionOverlayService : Service() {
         bannerFlashSeq++
     }
 
-    /** 设置变更（极简/隐蔽模式切换）时实时重建界面；若正在搜题则结束后再重建。 */
+    /** 设置变更（极简/隐藏模式切换）时实时重建界面；若正在搜题则结束后再重建。 */
     private suspend fun refreshStyle() {
         if (busy) {
             pendingStyleRefresh = true
@@ -662,7 +662,8 @@ class QuestionOverlayService : Service() {
     private fun dragListener(
         view: View,
         params: WindowManager.LayoutParams,
-        moveTarget: View = view
+        moveTarget: View = view,
+        onLongPress: (() -> Unit)? = null
     ): View.OnTouchListener {
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downRawX = 0f
@@ -670,6 +671,9 @@ class QuestionOverlayService : Service() {
         var startX = 0
         var startY = 0
         var moved = false
+        var longPressed = false
+        var longPressRunnable: Runnable? = null
+        val handler = Handler(Looper.getMainLooper())
         return View.OnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -678,6 +682,17 @@ class QuestionOverlayService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
+                    longPressed = false
+                    if (onLongPress != null) {
+                        val r = Runnable {
+                            if (!moved && !longPressed) {
+                                longPressed = true
+                                onLongPress()
+                            }
+                        }
+                        longPressRunnable = r
+                        handler.postDelayed(r, 500L)
+                    }
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -685,6 +700,7 @@ class QuestionOverlayService : Service() {
                     val dy = event.rawY - downRawY
                     if (!moved && (abs(dx) > slop || abs(dy) > slop)) moved = true
                     if (moved) {
+                        longPressRunnable?.let { handler.removeCallbacks(it) }
                         val maxX = (screenWidth - moveTarget.width).coerceAtLeast(0)
                         val maxY = (screenHeight - moveTarget.height).coerceAtLeast(0)
                         params.x = (startX + dx).roundToInt().coerceIn(0, maxX)
@@ -694,10 +710,14 @@ class QuestionOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) v.performClick()
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    if (!moved && !longPressed) v.performClick()
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_CANCEL -> {
+                    longPressRunnable?.let { handler.removeCallbacks(it) }
+                    true
+                }
                 else -> false
             }
         }
@@ -717,7 +737,13 @@ class QuestionOverlayService : Service() {
             y = (screenHeight * 0.34f).roundToInt()
         }
         bubble.setOnClickListener { onBubbleTapped() }
-        bubble.setOnTouchListener(dragListener(bubble, params))
+        bubble.setOnTouchListener(
+            dragListener(bubble, params, onLongPress = {
+                // 普通 / 极简模式：长按悬浮球关闭悬浮窗搜题
+                vibrateTap(bubble)
+                stopSelf()
+            })
+        )
         return try {
             windowManager.addView(bubble, params)
             bubbleView = bubble
@@ -762,7 +788,8 @@ class QuestionOverlayService : Service() {
             setPadding(dp(15f), dp(11f), dp(15f), dp(10f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(20f).toFloat()
-                setColor(0xFC1A2133.toInt())
+                // 普通模式答案窗：略微透明（约 80% 不透明），可透出下方页面
+                setColor(0xCC1A2133.toInt())
                 setStroke(dp(1f), 0x38FFFFFF)
             }
             elevation = dp(10f).toFloat()
@@ -1093,7 +1120,7 @@ class QuestionOverlayService : Service() {
         serviceScope.launch { captureAndSolve() }
     }
 
-    // ------------------------------------------------------------------ 隐蔽模式：底部横幅
+    // ------------------------------------------------------------------ 隐藏模式：底部横幅
 
     private fun ensureBanner() {
         if (bannerOverlay != null) return
@@ -1319,7 +1346,7 @@ class QuestionOverlayService : Service() {
                 return
             }
 
-            // 搜题过程中不显示答案窗；只在屏幕上方显示一个小加载条（隐蔽模式不显示任何悬浮窗）
+            // 搜题过程中不显示答案窗；只在屏幕上方显示一个小加载条（隐藏模式不显示任何悬浮窗）
             showLoadingIndicator()
             val key = SolverPrefs.getApiKey(this)
             val thinking = SolverPrefs.getThinking(this)
@@ -1474,7 +1501,7 @@ class QuestionOverlayService : Service() {
     private suspend fun showFinalAnswer(display: String, outcome: ClickOutcome) {
         val status = autoClickStatusText(outcome.groups, outcome)
         if (stealthMode) {
-            // 隐蔽模式：不显示任何悬浮窗/卡片，只在屏幕底部弹半透明横幅；自动点击结果写在横幅底部提示行里（不弹 Toast）
+            // 隐藏模式：不显示任何悬浮窗/卡片，只在屏幕底部弹半透明横幅；自动点击结果写在横幅底部提示行里（不弹 Toast）
             showBanner(display, status)
             return
         }
@@ -1501,7 +1528,7 @@ class QuestionOverlayService : Service() {
     }
 
     /**
-     * 隐蔽模式的状态栏触发条接管了状态栏触摸，需要自己把「下拉」转发成展开通知栏：
+     * 隐藏模式的状态栏触发条接管了状态栏触摸，需要自己把「下拉」转发成展开通知栏：
      * 先尝试 StatusBarManager 的隐藏方法（EXPAND_STATUS_BAR 权限），失败且无障碍可用时用全局动作。
      */
     internal fun expandNotificationShade() {

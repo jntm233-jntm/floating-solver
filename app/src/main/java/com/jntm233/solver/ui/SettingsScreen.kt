@@ -73,15 +73,13 @@ fun SettingsScreen(
     onAddShortcut: () -> Unit,
     onAddQuickTile: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    onPrefsChanged: () -> Unit,
-    onStyleChanged: () -> Unit
+    onPrefsChanged: () -> Unit
 ) {
     val context = LocalContext.current
     val c = AppColors
     var apiKey by remember { mutableStateOf(SolverPrefs.getApiKey(context)) }
     var showKey by remember { mutableStateOf(false) }
     var checkUpdateOnStart by remember { mutableStateOf(SolverPrefs.isCheckUpdateOnStart(context)) }
-    var autoClick by remember { mutableStateOf(SolverPrefs.isAutoClick(context)) }
     val infinite = rememberInfiniteTransition(label = "refreshSpin")
     val angle by infinite.animateFloat(
         initialValue = 0f,
@@ -185,10 +183,10 @@ fun SettingsScreen(
                 )
                 ThinDivider()
                 PermissionRow(
-                    title = "无障碍",
-                    subtitle = "自动点击选项",
+                    title = "无障碍（可选）",
+                    subtitle = "自动点击时需要",
                     granted = permissions.a11y,
-                    required = true,
+                    required = false,
                     onClick = { onOpenPermission(PermKeys.A11Y) }
                 )
                 ThinDivider()
@@ -199,17 +197,6 @@ fun SettingsScreen(
                     required = false,
                     onClick = { onOpenPermission(PermKeys.NOTIFICATIONS) }
                 )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-
-        // ---------- 搜题 ----------
-        SectionLabel("搜题")
-        SolCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-            ToggleRow("自动点击选项", "识别后直接点选；可关闭", autoClick) {
-                autoClick = it
-                SolverPrefs.setAutoClick(context, it)
-                onStyleChanged()
             }
         }
         Spacer(Modifier.height(20.dp))

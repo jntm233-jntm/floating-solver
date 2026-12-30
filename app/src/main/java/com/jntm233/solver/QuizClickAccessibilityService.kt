@@ -61,7 +61,7 @@ class QuizClickAccessibilityService : AccessibilityService() {
         /** 兼容旧调用名。 */
         fun tapOption(letter: String): Boolean = tapTarget(letter)
 
-        // ----- 隐蔽模式：状态栏透明触发条（TYPE_ACCESSIBILITY_OVERLAY 才能盖在系统状态栏之上收到触摸）-----
+        // ----- 隐藏模式：状态栏透明触发条（TYPE_ACCESSIBILITY_OVERLAY 才能盖在系统状态栏之上收到触摸）-----
         fun showStealthStrip(): Boolean = instance?.showStripInternal() ?: false
         fun hideStealthStrip() { instance?.hideStripInternal() }
         fun setStealthStripVisible(visible: Boolean) { instance?.setStripVisibleInternal(visible) }
@@ -98,7 +98,7 @@ class QuizClickAccessibilityService : AccessibilityService() {
     private var stripLongPressRunnable: Runnable? = null
     private val stripHandler = Handler(Looper.getMainLooper())
 
-    /** 供隐蔽模式使用：无障碍可用时通过全局动作展开通知栏/收起（不依赖隐藏 API）。 */
+    /** 供隐藏模式使用：无障碍可用时通过全局动作展开通知栏/收起（不依赖隐藏 API）。 */
     fun performGlobal(action: Int): Boolean = try {
         performGlobalAction(action)
     } catch (e: Exception) {
@@ -127,7 +127,7 @@ class QuizClickAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    // ------------------------------------------------------------------ 隐蔽模式：状态栏透明触发条
+    // ------------------------------------------------------------------ 隐藏模式：状态栏透明触发条
 
     private fun statusBarHeightPx(): Int {
         val id = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -151,7 +151,7 @@ class QuizClickAccessibilityService : AccessibilityService() {
             val strip = FrameLayout(this).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 isClickable = true
-                contentDescription = "隐蔽模式：长按状态栏搜题"
+                contentDescription = "隐藏模式：长按状态栏搜题"
                 setOnTouchListener { _, ev -> handleStripTouch(ev) }
             }
             val params = WindowManager.LayoutParams(
@@ -193,7 +193,7 @@ class QuizClickAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 隐蔽模式状态栏透明触发条：
+     * 隐藏模式状态栏透明触发条：
      *  - 长按（约 0.5 秒）状态栏顶部 → 触发搜题（取代旧的双击）；
      *  - 下拉 → 展开通知栏 / 快捷设置，上滑 → 收起；
      *  - 短按/轻点不做任何事（不会误触发，也不会展开通知）。

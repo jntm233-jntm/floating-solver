@@ -49,15 +49,15 @@ object SolverPrefs {
     fun isDetailed(context: Context): Boolean = prefs(context).getBoolean("answer_detailed", false)
     fun setDetailed(context: Context, detailed: Boolean) = prefs(context).edit().putBoolean("answer_detailed", detailed).apply()
 
-    /** 选择题自动点击，默认开启。 */
-    fun isAutoClick(context: Context): Boolean = prefs(context).getBoolean("auto_click", true)
+    /** 自动点击选项：默认关闭；开启时才需要无障碍权限。 */
+    fun isAutoClick(context: Context): Boolean = prefs(context).getBoolean("auto_click", false)
     fun setAutoClick(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean("auto_click", enabled).apply()
 
     /** 极简模式：小灰球（无图标）+ 小答案卡。 */
     fun isMinimal(context: Context): Boolean = prefs(context).getBoolean("minimal_mode", false)
     fun setMinimal(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean("minimal_mode", enabled).apply()
 
-    /** 隐蔽模式：长按状态栏 + 底部横幅。 */
+    /** 隐藏模式：长按状态栏 + 底部横幅。 */
     fun isStealth(context: Context): Boolean = prefs(context).getBoolean("stealth_mode", false)
     fun setStealth(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean("stealth_mode", enabled).apply()
 

@@ -97,7 +97,7 @@ fun HomeScreen(
     var mode by remember {
         mutableStateOf(
             when {
-                SolverPrefs.isStealth(context) -> "隐蔽"
+                SolverPrefs.isStealth(context) -> "隐藏"
                 SolverPrefs.isMinimal(context) -> "极简"
                 else -> "普通"
             }
@@ -117,35 +117,37 @@ fun HomeScreen(
         if (!onboardingDone) add("设置向导")
         else if (!apiKeySet) add("DeepSeek Key")
         if (!permissions.overlay) add("悬浮窗")
-        if (!permissions.a11y) add("无障碍")
+        if (mode == "隐藏" && !permissions.a11y) add("无障碍")
     }
     val ready = missing.isEmpty()
     val modeHint = when (mode) {
         "极简" -> "小灰球 + 紧凑答案卡"
-        "隐蔽" -> "长按状态栏，底部横幅显示答案"
+        "隐藏" -> "长按状态栏，底部横幅显示答案"
         else -> "悬浮球 + 完整答案卡"
     }
     val heroTitle = if (running) {
         when (mode) {
             "极简" -> "小灰球已就绪"
-            "隐蔽" -> "长按状态栏搜题"
+            "隐藏" -> "长按状态栏搜题"
             else -> "悬浮球已就绪"
         }
     } else "准备好，就开始"
     val heroSubtitle = if (running) {
         when (mode) {
             "极简" -> "点小灰球，截屏搜题"
-            "隐蔽" -> "答案显示在屏幕底部横幅"
+            "隐藏" -> "答案显示在屏幕底部横幅"
             else -> "点悬浮球，截屏搜题"
         }
     } else "开启后，悬浮球会出现在屏幕上"
     val heroHint = when {
+        mode == "隐藏" && !permissions.a11y -> "隐藏模式需先开启无障碍"
         running -> when (mode) {
-            "极简" -> "点小灰球搜题 · 可拖动"
-            "隐蔽" -> "长按状态栏触发 · 下拉仍可展开通知"
-            else -> "点悬浮球搜题 · 可拖动"
+            "极简" -> "点小灰球搜题 · 长按关闭 · 可拖动"
+            "隐藏" -> "长按状态栏触发 · 下拉仍可展开通知"
+            else -> "点悬浮球搜题 · 长按关闭 · 可拖动"
         }
         !ready -> "还差：${missing.joinToString("、")}"
+        autoClick && !permissions.a11y -> "自动点击未授权 · 仅显示答案"
         else -> "首次开启需授权屏幕录制"
     }
 
@@ -269,7 +271,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PermissionPill("悬浮窗", permissions.overlay, true, Modifier.weight(1f)) { onOpenPermission(PermKeys.OVERLAY) }
-            PermissionPill("无障碍", permissions.a11y, true, Modifier.weight(1f)) { onOpenPermission(PermKeys.A11Y) }
+            PermissionPill("无障碍", permissions.a11y, autoClick || mode == "隐藏", Modifier.weight(1f)) { onOpenPermission(PermKeys.A11Y) }
             PermissionPill("通知", permissions.notifications, false, Modifier.weight(1f)) { onOpenPermission(PermKeys.NOTIFICATIONS) }
         }
 
@@ -321,12 +323,14 @@ fun HomeScreen(
         SolCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Text("回答模式", color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Segmented(listOf("普通", "极简", "隐蔽"), mode) { label ->
+                Segmented(listOf("普通", "极简", "隐藏"), mode) { label ->
                     if (label != mode) {
                         mode = label
-                        SolverPrefs.setStealth(context, label == "隐蔽")
+                        SolverPrefs.setStealth(context, label == "隐藏")
                         SolverPrefs.setMinimal(context, label == "极简")
                         onStyleChanged()
+                        // 隐藏模式依赖无障碍监听状态栏长按；选它时按需引导授权
+                        if (label == "隐藏" && !permissions.a11y) onOpenPermission(PermKeys.A11Y)
                     }
                 }
                 AnimatedContent(
@@ -370,9 +374,19 @@ fun HomeScreen(
                     SolverPrefs.setWebSearch(context, it)
                 }
                 ThinDivider()
-                ToggleRow("自动点击选项", "识别后直接点选；可关闭", autoClick) {
+                ToggleRow(
+                    "自动点击选项",
+                    when {
+                        !autoClick -> "仅显示答案，不自动点选"
+                        !permissions.a11y -> "开启需先允许无障碍 · 点按去开启"
+                        else -> "识别后直接点选"
+                    },
+                    autoClick
+                ) {
                     autoClick = it
                     SolverPrefs.setAutoClick(context, it)
+                    // 无障碍权限按需获取：只有打开自动点击时才跳转授权
+                    if (it && !permissions.a11y) onOpenPermission(PermKeys.A11Y)
                 }
             }
         }
