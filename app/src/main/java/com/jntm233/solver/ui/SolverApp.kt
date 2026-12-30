@@ -332,7 +332,8 @@ fun SolverApp() {
     }
 
     // 启动时自动检查更新（开关默认开启）
-    LaunchedEffect(onboarded, screen, startupChecked) {
+    // 注意：startupChecked 不能作为 LaunchedEffect 的 key，否则设置它会取消本次协程，导致检查不执行。
+    LaunchedEffect(onboarded, screen) {
         if (onboarded && screen != AppScreen.Onboarding && !startupChecked) {
             startupChecked = true
             if (SolverPrefs.isCheckUpdateOnStart(context)) {
@@ -452,7 +453,12 @@ private fun UpdateDialog(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            val notes = info.notes.ifBlank { "细节优化与问题修复。" }
+            val notes = info.notes.lines()
+                .dropWhile {
+                    val t = it.trim()
+                    t.isEmpty() || t.equals(info.tagName, true) || t.equals("v${info.versionName}", true)
+                }
+                .joinToString("\n").trim().ifBlank { "细节优化与问题修复。" }
             Text(
                 notes,
                 color = c.textSecondary,
@@ -487,11 +493,11 @@ private fun UpdateDialog(
             }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!state.downloading) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                         Text("稍后", color = c.textSecondary)
                     }
                 }
@@ -512,7 +518,7 @@ private fun UpdateDialog(
                     },
                     enabled = !state.downloading,
                     height = 44.dp,
-                    modifier = Modifier.fillMaxWidth(0.52f)
+                    modifier = Modifier.weight(1.35f)
                 )
             }
             if (!state.downloading && state.downloadedPath == null) {
